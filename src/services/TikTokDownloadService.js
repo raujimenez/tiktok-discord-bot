@@ -5,18 +5,54 @@ const path = require("path");
 const { parseTikTokUrl } = require("./urlValidator");
 
 const DOWNLOAD_TIMEOUT_MS = 60 * 1000;
+const MAX_CONCURRENT = 2;
 
 module.exports = class TikTokDownloadService {
   constructor() {
     this.ytdlp = process.env.YTDLP_PATH || "yt-dlp";
     this.dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiktok-bot-"));
+    this.active = 0;
+    this.waiting = [];
+  }
+
+  async acquire() {
+    if (this.active < MAX_CONCURRENT) {
+      this.active++;
+      return;
+    }
+    await new Promise((resolve) => this.waiting.push(resolve));
+  }
+
+  release() {
+    const next = this.waiting.shift();
+    if (next) next(); // hand the slot straight to the next waiter
+    else this.active--;
+  }
+
+  // Remove the output file and any leftovers (.part, .ytdl, ...) for this id.
+  cleanup(id) {
+    try {
+      for (const f of fs.readdirSync(this.dir)) {
+        if (f.startsWith(id)) fs.rmSync(path.join(this.dir, f), { force: true });
+      }
+    } catch (e) {
+      // best effort
+    }
   }
 
   async downloadVideo(url) {
     const safeUrl = parseTikTokUrl(url);
     if (!safeUrl) throw new Error("Rejected invalid TikTok URL");
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    return this.useYtDlp(safeUrl, id);
+    await this.acquire();
+    try {
+      return await this.useYtDlp(safeUrl, id);
+    } catch (err) {
+      this.cleanup(id);
+      throw err;
+    } finally {
+      this.release();
+    }
   }
 
   // Runs yt-dlp with an argument array (no shell). Rejects on non-zero exit.
@@ -27,7 +63,7 @@ module.exports = class TikTokDownloadService {
         "--no-playlist",
         "--no-progress",
         "-f", "mp4/best",
-        "--max-filesize", "8M",
+        "--max-filesize", "10M",
         "-o", output,
         "--",
         url,

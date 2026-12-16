@@ -22,6 +22,8 @@ const config = {
 
 const BOT_ID = "971624223418253366";
 
+client.on(Events.Error, (err) => LOGGER.error(err));
+
 client.once(Events.ClientReady, () => {
   LOGGER.info(`Logged in as ${client.user.tag}!`);
 });
@@ -73,12 +75,16 @@ client.on(Events.MessageCreate, async (msg) => {
   } else if (msg.content === "!tictaco delete toggle") {
     LOGGER.info(`!tictaco delete toggle by ${msg.author.id}`);
     config.deleteMessage = !config.deleteMessage;
-    msg.reply(`will now ${config.deleteMessage ? "" : "not "}delete message`);
+    msg
+      .reply(`will now ${config.deleteMessage ? "" : "not "}delete message`)
+      .catch((err) => LOGGER.error(err));
   } else if (msg.content === "!tictaco help") {
     LOGGER.info(`!tictaco help by ${msg.author.id}`);
-    msg.reply(
-      `\n\`!tictaco delete toggle\`\nDeletes the original message you sent if enabled. Currently set to deleteMessage=\`${config.deleteMessage}\``
-    );
+    msg
+      .reply(
+        `\n\`!tictaco delete toggle\`\nDeletes the original message you sent if enabled. Currently set to deleteMessage=\`${config.deleteMessage}\``
+      )
+      .catch((err) => LOGGER.error(err));
   }
 });
 

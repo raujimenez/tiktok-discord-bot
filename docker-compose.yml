@@ -1,5 +1,3 @@
-version: "3"
-
 services:
   tiktok:
     image: tiktok-discord-bot_tiktok
@@ -8,5 +6,3 @@ services:
     environment:
       - token=${token}
     restart: unless-stopped
-    volumes:
-      - ./logs:/home/app/log

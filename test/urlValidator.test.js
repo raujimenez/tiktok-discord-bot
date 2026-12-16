@@ -34,3 +34,20 @@ test("extracts links from messages and stops at quotes/whitespace", () => {
   assert.strictEqual(extractTikTokUrl("no link here"), null);
   assert.strictEqual(extractTikTokUrl("see vm.tiktok.com/abc"), null);
 });
+
+test("accepts vt.tiktok.com and www.tiktok.com/t/<code>", () => {
+  assert.ok(parseTikTokUrl("https://vt.tiktok.com/ZSabc123/"));
+  assert.ok(parseTikTokUrl("https://www.tiktok.com/t/ZTabc123/"));
+});
+
+test("strips trailing punctuation", () => {
+  assert.strictEqual(extractTikTokUrl("(https://vm.tiktok.com/ZMabc123/)!"), "https://vm.tiktok.com/ZMabc123/");
+  assert.strictEqual(extractTikTokUrl("wow https://vm.tiktok.com/ZMabc123."), "https://vm.tiktok.com/ZMabc123");
+});
+
+test("uses the first valid link when an earlier candidate is invalid", () => {
+  assert.strictEqual(
+    extractTikTokUrl("https://vm.tiktok.com/ then https://vt.tiktok.com/ZSok/"),
+    "https://vt.tiktok.com/ZSok/"
+  );
+});

@@ -1,1 +1,7 @@
 node_modules
+.env
+.git
+log
+logs
+test
+*.mp4
