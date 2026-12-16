@@ -1,32 +1,30 @@
-FROM mcr.microsoft.com/playwright:focal
+FROM node:20-slim
 
-USER root
+# Pinned yt-dlp release; bump this ARG to upgrade. The binary is verified
+# against the SHA2-256SUMS file published with that release.
+ARG YTDLP_VERSION=2026.12.12
+
 WORKDIR /home/app
 
-COPY ./package.json /home/app/package.json
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg python3 \
+    && cd /tmp \
+    && curl -fsSLO "https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp" \
+    && curl -fsSLO "https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/SHA2-256SUMS" \
+    && grep -E ' yt-dlp$' SHA2-256SUMS | sha256sum -c - \
+    && install -m 0755 yt-dlp /usr/local/bin/yt-dlp \
+    && rm -f yt-dlp SHA2-256SUMS \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies 
-RUN apt-get update -y
-RUN apt-get upgrade -y
-# RUN apt-get install -y python3.8 python3-pip && update-alternatives --install /usr/bin/pip pip /usr/bin/pip3 1 && update-alternatives --install /usr/bin/python python /usr/bin/python3 1 && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.8 1 && \
-RUN apt-get update && apt-get install -y software-properties-common gcc && \
-    add-apt-repository -y ppa:deadsnakes/ppa
-RUN apt-get update && apt-get install -y python3.6 python3-distutils python3-pip python3-apt
-
-RUN npm -g config set user root
-RUN npm i
-# If you are building your code for production
-# RUN npm ci --only=production
-
-# install python
-RUN pip3 install 'TikTokApi==4.1.0'
-RUN pip3 install --upgrade requests
-RUN pip3 install typing
-RUN python3 -m playwright install
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 # Bundle app source
 COPY . .
+RUN mkdir -p /home/app/log && chown -R node:node /home/app
 
-EXPOSE 8080
-EXPOSE 80
+# In Docker, log to stdout (see `docker logs`) instead of a file.
+ENV LOG_TO_STDOUT=1
+
+USER node
 CMD [ "node", "src/discord_client/client.js" ]
