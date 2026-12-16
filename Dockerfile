@@ -1,32 +1,20 @@
-FROM mcr.microsoft.com/playwright:focal
+FROM node:20-slim
 
-USER root
 WORKDIR /home/app
 
-COPY ./package.json /home/app/package.json
+# yt-dlp (standalone binary) + ffmpeg for muxing
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg python3 \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+    && chmod a+rx /usr/local/bin/yt-dlp \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies 
-RUN apt-get update -y
-RUN apt-get upgrade -y
-# RUN apt-get install -y python3.8 python3-pip && update-alternatives --install /usr/bin/pip pip /usr/bin/pip3 1 && update-alternatives --install /usr/bin/python python /usr/bin/python3 1 && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.8 1 && \
-RUN apt-get update && apt-get install -y software-properties-common gcc && \
-    add-apt-repository -y ppa:deadsnakes/ppa
-RUN apt-get update && apt-get install -y python3.6 python3-distutils python3-pip python3-apt
-
-RUN npm -g config set user root
-RUN npm i
-# If you are building your code for production
-# RUN npm ci --only=production
-
-# install python
-RUN pip3 install 'TikTokApi==4.1.0'
-RUN pip3 install --upgrade requests
-RUN pip3 install typing
-RUN python3 -m playwright install
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 # Bundle app source
 COPY . .
 
-EXPOSE 8080
-EXPOSE 80
+USER node
+RUN mkdir -p /home/app/log && chown node:node /home/app/log
 CMD [ "node", "src/discord_client/client.js" ]
